@@ -1,0 +1,114 @@
+
+// Prisma schema additions for rapordigital
+// Models: Setting (for dynamic grading weights), Grade (with unique index),
+// ExtracurricularScore, Enrollment
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  role      Role
+  student   Student?
+  teacher   Teacher?
+  createdAt DateTime @default(now())
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+model Student {
+  id         String @id @default(cuid())
+  nisn       String @unique
+  name       String
+  className  String?
+  parentName String?
+  userId     String? @unique
+  user       User?   @relation(fields: [userId], references: [id])
+  grades     Grade[]
+  extras     ExtracurricularScore[]
+  enrollments Enrollment[]
+}
+
+model Teacher {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+  enrollments Enrollment[]
+}
+
+model Subject {
+  id    String @id @default(cuid())
+  code  String @unique
+  name  String
+  grades Grade[]
+  enrollments Enrollment[]
+}
+
+model Grade {
+  id                    String   @id @default(cuid())
+  student               Student  @relation(fields: [studentId], references: [id])
+  studentId             String
+  subject               Subject  @relation(fields: [subjectId], references: [id])
+  subjectId             String
+  academicYear          String
+  semester              Int
+  harian                Float
+  tugas                 Float
+  uts                   Float?    // STS
+  uas                   Float?    // SAS
+  nilaiRapor            Float
+  harianDetails         Json?
+  competencyAchievement String?
+  createdAt             DateTime  @default(now())
+
+  @@unique([studentId, subjectId, academicYear, semester], name: "grade_unique_per_period")
+}
+
+model Extracurricular {
+  id   String @id @default(cuid())
+  name String @unique
+  scores ExtracurricularScore[]
+}
+
+model ExtracurricularScore {
+  id                 String          @id @default(cuid())
+  student            Student         @relation(fields: [studentId], references: [id])
+  studentId          String
+  extracurricular    Extracurricular @relation(fields: [extracurricularId], references: [id])
+  extracurricularId  String
+  score              String
+  description        String?
+
+  @@unique([studentId, extracurricularId])
+}
+
+model Enrollment {
+  id        String  @id @default(cuid())
+  student   Student @relation(fields: [studentId], references: [id])
+  studentId String
+  subject   Subject @relation(fields: [subjectId], references: [id])
+  subjectId String
+  teacher   Teacher @relation(fields: [teacherId], references: [id])
+  teacherId String
+
+  @@unique([studentId, subjectId, teacherId])
+}
+
+model Setting {
+  id   String @id @default(cuid())
+  key  String @unique
+  value Json
+}
